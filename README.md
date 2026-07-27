@@ -4,7 +4,7 @@ EkoRota; piyasa verilerini, haberleri ve yatırım davranışını daha sakin,
 anlaşılır ve kaynakları görünür bir deneyimde buluşturmayı amaçlayan yapay
 zekâ destekli bir karar platformudur.
 
-> Gürültüyü süz. Rotanı bul.
+> Gürültüden kurtul. Rotanı bul.
 
 ## İlk sürüm
 

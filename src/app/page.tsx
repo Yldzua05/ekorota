@@ -2,11 +2,7 @@ const Arrow = () => <span aria-hidden="true">↗</span>;
 
 function BrandMark() {
   return (
-    <span className="brand-mark" aria-hidden="true">
-      <span className="brand-stem" />
-      <span className="brand-bowl" />
-      <span className="brand-route" />
-    </span>
+    <span className="brand-mark" aria-hidden="true">R</span>
   );
 }
 
@@ -47,7 +43,7 @@ export default function Home() {
             Yapay zekâ destekli piyasa netliği
           </div>
           <h1>
-            Gürültüyü süz.
+            Gürültüden kurtul.
             <br />
             <em>Rotanı bul.</em>
           </h1>
@@ -239,7 +235,7 @@ export default function Home() {
           <BrandMark />
           <span>EkoRota</span>
         </a>
-        <p>Gürültüyü süz. Rotanı bul.</p>
+        <p>Gürültüden kurtul. Rotanı bul.</p>
         <span>© 2026 EkoRota</span>
       </footer>
     </main>
