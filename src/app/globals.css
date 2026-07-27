@@ -55,15 +55,35 @@ a {
 }
 
 .brand-mark {
-  display: inline-grid;
+  position: relative;
+  display: inline-block;
   width: 27px;
   height: 27px;
-  place-items: center;
-  font-family: Arial, Helvetica, sans-serif;
-  font-size: 25px;
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: -0.12em;
+  flex: 0 0 auto;
+}
+
+.brand-focus {
+  position: absolute;
+  top: 3px;
+  left: 2px;
+  width: 21px;
+  height: 13px;
+  border-top: 4px solid currentColor;
+  border-right: 4px solid currentColor;
+  border-bottom: 4px solid currentColor;
+  border-radius: 0 11px 11px 0;
+}
+
+.brand-leg {
+  position: absolute;
+  top: 14px;
+  left: 10px;
+  width: 4px;
+  height: 15px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: rotate(-45deg);
+  transform-origin: top center;
 }
 
 .desktop-nav {
@@ -707,7 +727,7 @@ a {
 .closing-mark .brand-mark {
   width: 34px;
   height: 34px;
-  font-size: 32px;
+  transform: scale(1.25);
 }
 
 .closing .kicker {

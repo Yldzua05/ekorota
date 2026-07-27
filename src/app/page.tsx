@@ -2,7 +2,10 @@ const Arrow = () => <span aria-hidden="true">↗</span>;
 
 function BrandMark() {
   return (
-    <span className="brand-mark" aria-hidden="true">R</span>
+    <span className="brand-mark" aria-hidden="true">
+      <span className="brand-focus" />
+      <span className="brand-leg" />
+    </span>
   );
 }
 
