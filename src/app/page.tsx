@@ -29,6 +29,7 @@ export default function Home() {
         </a>
 
         <nav className="desktop-nav" aria-label="Ana menü">
+          <a href="/piyasalar">Piyasalar</a>
           <a href="#nasil-calisir">Nasıl çalışır?</a>
           <a href="#yatirimci-testi">Yatırımcı Testi</a>
           <a href="#sanctu">Sanctu</a>
