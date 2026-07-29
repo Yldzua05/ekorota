@@ -1,13 +1,6 @@
-const Arrow = () => <span aria-hidden="true">↗</span>;
+import { BrandMark } from "@/components/brand-mark";
 
-function BrandMark() {
-  return (
-    <span className="brand-mark" aria-hidden="true">
-      <span className="brand-focus" />
-      <span className="brand-leg" />
-    </span>
-  );
-}
+const Arrow = () => <span aria-hidden="true">↗</span>;
 
 function SignalIcon({ type }: { type: "brief" | "profile" | "sanctu" }) {
   return (
@@ -35,8 +28,8 @@ export default function Home() {
           <a href="#sanctu">Sanctu</a>
         </nav>
 
-        <a className="header-cta" href="#erken-erisim">
-          Erken erişim <Arrow />
+        <a className="header-cta" href="/giris">
+          Giriş yap <Arrow />
         </a>
       </header>
 
@@ -229,8 +222,8 @@ export default function Home() {
           İlk kullanıcılar arasında yer al. Ürün geliştikçe haberdar ol ve
           EkoRota’nın şekillenmesine katkı sağla.
         </p>
-        <a className="button button-primary" href="mailto:info@ekorota.com">
-          Erken erişime katıl <Arrow />
+        <a className="button button-primary" href="/kayit">
+          Ücretsiz hesap oluştur <Arrow />
         </a>
       </section>
 
