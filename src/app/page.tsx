@@ -13,6 +13,8 @@ function SignalIcon({ type }: { type: "brief" | "profile" | "sanctu" }) {
 }
 
 export default function Home() {
+  const isProduction = process.env.NODE_ENV === "production";
+
   return (
     <main>
       <header className="site-header shell">
@@ -28,9 +30,13 @@ export default function Home() {
           <a href="#sanctu">Sanctu</a>
         </nav>
 
-        <a className="header-cta" href="/giris">
-          Giriş yap <Arrow />
-        </a>
+        {isProduction ? (
+          <span className="header-cta">KAPALI BETA</span>
+        ) : (
+          <a className="header-cta" href="/giris">
+            Giriş yap <Arrow />
+          </a>
+        )}
       </header>
 
       <section className="hero shell" id="top">
@@ -222,9 +228,13 @@ export default function Home() {
           İlk kullanıcılar arasında yer al. Ürün geliştikçe haberdar ol ve
           EkoRota’nın şekillenmesine katkı sağla.
         </p>
-        <a className="button button-primary" href="/kayit">
-          Ücretsiz hesap oluştur <Arrow />
-        </a>
+        {isProduction ? (
+          <span className="button button-primary">KAPALI BETA</span>
+        ) : (
+          <a className="button button-primary" href="/kayit">
+            Ücretsiz hesap oluştur <Arrow />
+          </a>
+        )}
       </section>
 
       <footer className="site-footer shell">

@@ -1,8 +1,13 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/auth-form";
 import { AuthShell } from "@/components/auth-shell";
 
 export default function SignupPage() {
+  if (process.env.NODE_ENV === "production") {
+    redirect("/");
+  }
+
   return (
     <AuthShell
       eyebrow="EkoRota’ya katıl"
