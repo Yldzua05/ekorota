@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { ThemeToggle, useEkoRotaTheme } from "@/components/theme-toggle";
+import { TradingViewChart } from "@/components/tradingview-chart";
 
 type Market = {
   symbol: string;
@@ -9,31 +11,69 @@ type Market = {
   category: "Endeksler" | "Hisseler" | "Kripto" | "Emtialar";
   price: string;
   change: number;
+  dailyChange?: number;
+  isLive?: boolean;
   currency: string;
   open: string;
   high: string;
   low: string;
   volume: string;
-  seed: number[];
+  primaryStatLabel?: string;
+  dataStatus?: CryptoDataStatus;
+};
+
+type MarketQuote = {
+  symbol: "AAPL" | "NVDA";
+  price: number;
+  change: number;
+  percentChange: number;
+  high: number;
+  low: number;
+  open: number;
+  previousClose: number;
+};
+
+type CryptoSymbol = "BTC" | "ETH";
+type CryptoDataStatus = "loading" | "ready" | "error";
+
+type CryptoMarketQuote = {
+  symbol: CryptoSymbol;
+  name: string;
+  price: number;
+  change24h: number;
+  percentChange24h: number;
+  high24h: number;
+  low24h: number;
+  marketCap: number;
+  volume24h: number;
+  lastUpdated: string;
+};
+
+type TestProfile = "Düşük Risk" | "Dengeli" | "Yüksek Risk";
+
+type ProfileDecision = {
+  alignment: number;
+  riskLevel: string;
+  reason: string;
+  attention: string;
 };
 
 const markets: Market[] = [
   {
-    symbol: "SPX",
-    name: "S&P 500",
+    symbol: "SPY",
+    name: "SPDR S&P 500 ETF",
     category: "Endeksler",
-    price: "6.414,18",
+    price: "641,42",
     change: 0.38,
     currency: "USD",
-    open: "6.389,42",
-    high: "6.427,11",
-    low: "6.371,08",
+    open: "638,94",
+    high: "642,71",
+    low: "637,11",
     volume: "2,84 Mr",
-    seed: [42, 46, 44, 49, 52, 50, 55, 58, 54, 61, 65, 63, 68, 72, 70, 77],
   },
   {
     symbol: "NDX",
-    name: "Nasdaq 100",
+    name: "Nasdaq 100 CFD",
     category: "Endeksler",
     price: "23.418,09",
     change: 0.62,
@@ -42,7 +82,6 @@ const markets: Market[] = [
     high: "23.461,37",
     low: "23.198,42",
     volume: "4,12 Mr",
-    seed: [44, 43, 47, 51, 49, 55, 53, 59, 64, 61, 67, 71, 69, 76, 80, 84],
   },
   {
     symbol: "AAPL",
@@ -55,7 +94,6 @@ const markets: Market[] = [
     high: "216,08",
     low: "212,91",
     volume: "46,8 Mn",
-    seed: [68, 72, 70, 74, 71, 69, 66, 68, 65, 62, 64, 60, 58, 61, 59, 57],
   },
   {
     symbol: "NVDA",
@@ -68,33 +106,32 @@ const markets: Market[] = [
     high: "179,12",
     low: "174,89",
     volume: "182,4 Mn",
-    seed: [36, 39, 38, 43, 47, 45, 51, 56, 53, 59, 62, 67, 65, 72, 78, 83],
   },
   {
     symbol: "BTC",
     name: "Bitcoin",
     category: "Kripto",
-    price: "118.420",
-    change: 2.18,
+    price: "—",
+    change: 0,
     currency: "USD",
-    open: "115.808",
-    high: "119.104",
-    low: "114.930",
-    volume: "42,7 Mr",
-    seed: [31, 35, 33, 39, 37, 45, 49, 46, 54, 58, 55, 64, 68, 74, 71, 82],
+    open: "—",
+    high: "—",
+    low: "—",
+    volume: "—",
+    primaryStatLabel: "Piyasa Değeri",
   },
   {
     symbol: "ETH",
     name: "Ethereum",
     category: "Kripto",
-    price: "3.742,60",
-    change: 1.64,
+    price: "—",
+    change: 0,
     currency: "USD",
-    open: "3.681,20",
-    high: "3.781,90",
-    low: "3.645,70",
-    volume: "21,3 Mr",
-    seed: [38, 36, 41, 45, 43, 49, 52, 50, 56, 61, 58, 65, 69, 67, 73, 79],
+    open: "—",
+    high: "—",
+    low: "—",
+    volume: "—",
+    primaryStatLabel: "Piyasa Değeri",
   },
   {
     symbol: "XAU",
@@ -107,7 +144,6 @@ const markets: Market[] = [
     high: "3.397,11",
     low: "3.362,05",
     volume: "—",
-    seed: [53, 55, 52, 56, 58, 57, 61, 60, 64, 63, 67, 65, 69, 72, 70, 74],
   },
   {
     symbol: "BRENT",
@@ -120,12 +156,127 @@ const markets: Market[] = [
     high: "73,41",
     low: "72,18",
     volume: "—",
-    seed: [75, 72, 74, 70, 68, 71, 66, 64, 67, 62, 59, 61, 57, 55, 52, 49],
   },
 ];
 
 const categories = ["Tümü", "Endeksler", "Hisseler", "Kripto", "Emtialar"];
-const timeframes = ["1G", "5G", "1A", "3A", "1Y", "5Y"];
+const liveSymbols = ["AAPL", "NVDA"] as const;
+const cryptoSymbols: CryptoSymbol[] = ["BTC", "ETH"];
+const testProfiles: TestProfile[] = ["Düşük Risk", "Dengeli", "Yüksek Risk"];
+const tradingViewSymbols: Record<string, string> = {
+  SPY: "AMEX:SPY",
+  NDX: "OANDA:NAS100USD",
+  AAPL: "NASDAQ:AAPL",
+  NVDA: "NASDAQ:NVDA",
+  BTC: "BINANCE:BTCUSDT",
+  ETH: "BINANCE:ETHUSDT",
+  XAU: "OANDA:XAUUSD",
+  BRENT: "TVC:UKOIL",
+};
+
+const profileDecisions: Record<"AAPL" | "NVDA" | "BTC", Record<TestProfile, ProfileDecision>> = {
+  AAPL: {
+    "Düşük Risk": {
+      alignment: 84,
+      riskLevel: "Düşük-Orta",
+      reason: "Büyük ölçekli ve görece dengeli yapısı nedeniyle düşük risk profiline diğer büyüme hisselerine göre daha uyumlu olabilir.",
+      attention: "Portföyde teknoloji yoğunluğu kontrol edilmeli.",
+    },
+    Dengeli: {
+      alignment: 90,
+      riskLevel: "Orta",
+      reason: "Güçlü bilanço yapısı ve büyüme niteliği, dengeli profilde istikrar ile getiri arayışını birlikte destekleyebilir.",
+      attention: "Değerleme seviyesi ve ürün gelirlerinin çeşitliliği izlenmeli.",
+    },
+    "Yüksek Risk": {
+      alignment: 78,
+      riskLevel: "Orta",
+      reason: "Kaliteli büyüme özelliği taşısa da daha yüksek dalgalanma arayan bir profile göre fiyat hareketleri sınırlı kalabilir.",
+      attention: "Daha yüksek riskli varlıklarla birlikte toplam teknoloji maruziyeti değerlendirilmeli.",
+    },
+  },
+  NVDA: {
+    "Düşük Risk": {
+      alignment: 48,
+      riskLevel: "Yüksek",
+      reason: "Yüksek volatilite nedeniyle düşük risk profiliyle sınırlı uyum gösterir.",
+      attention: "Pozisyon büyüklüğü ve dalgalanma toleransı önemlidir.",
+    },
+    Dengeli: {
+      alignment: 72,
+      riskLevel: "Yüksek",
+      reason: "Güçlü büyüme potansiyeli dengeli profile katkı sağlayabilir; ancak fiyat oynaklığı toplam risk seviyesini artırır.",
+      attention: "Portföy içindeki ağırlık ve yarı iletken sektör yoğunluğu sınırlandırılmalı.",
+    },
+    "Yüksek Risk": {
+      alignment: 91,
+      riskLevel: "Yüksek",
+      reason: "Büyüme ve volatilite toleransı yüksek profil için daha uyumlu olabilir.",
+      attention: "Kazanç açıklamaları ve sert fiyat hareketleri izlenmeli.",
+    },
+  },
+  BTC: {
+    "Düşük Risk": {
+      alignment: 25,
+      riskLevel: "Çok Yüksek",
+      reason: "Keskin fiyat hareketleri ve yüksek belirsizlik, düşük risk profilinin sermaye koruma önceliğiyle sınırlı uyum gösterir.",
+      attention: "Toplam portföy ağırlığı ve kayıp toleransı özellikle dikkatle ele alınmalı.",
+    },
+    Dengeli: {
+      alignment: 55,
+      riskLevel: "Çok Yüksek",
+      reason: "Çeşitlendirme potansiyeli bulunsa da yüksek oynaklık dengeli profilin risk sınırlarını zorlayabilir.",
+      attention: "Likidite ihtiyacı ve diğer riskli varlıklarla toplam korelasyon izlenmeli.",
+    },
+    "Yüksek Risk": {
+      alignment: 88,
+      riskLevel: "Çok Yüksek",
+      reason: "Yüksek dalgalanma toleransı ve uzun vadeli risk kabulü olan profille daha güçlü uyum gösterebilir.",
+      attention: "Piyasa döngüsü, saklama riski ve sert geri çekilmeler hesaba katılmalı.",
+    },
+  },
+};
+
+const priceFormatter = new Intl.NumberFormat("tr-TR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+const compactCurrencyFormatter = new Intl.NumberFormat("tr-TR", {
+  notation: "compact",
+  maximumFractionDigits: 2,
+});
+
+function isCryptoSymbol(symbol: string): symbol is CryptoSymbol {
+  return symbol === "BTC" || symbol === "ETH";
+}
+
+function getProfileDecision(market: Market, profile: TestProfile): ProfileDecision {
+  if (market.symbol === "AAPL" || market.symbol === "NVDA" || market.symbol === "BTC") {
+    return profileDecisions[market.symbol][profile];
+  }
+
+  const categoryAlignment = {
+    "Düşük Risk": { Endeksler: 82, Hisseler: 60, Kripto: 28, Emtialar: 68 },
+    Dengeli: { Endeksler: 88, Hisseler: 76, Kripto: 52, Emtialar: 72 },
+    "Yüksek Risk": { Endeksler: 65, Hisseler: 82, Kripto: 86, Emtialar: 58 },
+  }[profile][market.category];
+
+  const riskLevel = market.category === "Kripto"
+    ? "Çok Yüksek"
+    : market.category === "Hisseler"
+      ? "Orta-Yüksek"
+      : market.category === "Emtialar"
+        ? "Orta"
+        : "Düşük-Orta";
+
+  return {
+    alignment: categoryAlignment,
+    riskLevel,
+    reason: `${market.name}, ${profile.toLocaleLowerCase("tr")} profil için varlık sınıfının tipik oynaklığı ve çeşitlendirme niteliği üzerinden değerlendirildi.`,
+    attention: "Portföy içindeki toplam ağırlık, yatırım süresi ve benzer varlıklara maruziyet birlikte izlenmeli.",
+  };
+}
 
 function BrandMark() {
   return (
@@ -137,36 +288,214 @@ function BrandMark() {
 }
 
 export default function MarketsPage() {
-  const [activeSymbol, setActiveSymbol] = useState("SPX");
+  const appTheme = useEkoRotaTheme();
+  const [activeSymbol, setActiveSymbol] = useState("SPY");
   const [category, setCategory] = useState("Tümü");
   const [query, setQuery] = useState("");
-  const [timeframe, setTimeframe] = useState("1A");
+  const [testProfile, setTestProfile] = useState<TestProfile>("Dengeli");
+  const [liveQuotes, setLiveQuotes] = useState<Partial<Record<MarketQuote["symbol"], MarketQuote>>>({});
+  const [cryptoQuotes, setCryptoQuotes] = useState<Partial<Record<CryptoSymbol, CryptoMarketQuote>>>({});
+  const [cryptoStatuses, setCryptoStatuses] = useState<Record<CryptoSymbol, CryptoDataStatus>>({
+    BTC: "loading",
+    ETH: "loading",
+  });
 
-  const active = markets.find((market) => market.symbol === activeSymbol) ?? markets[0];
-  const visibleMarkets = markets.filter((market) => {
+  const loadCryptoQuote = useCallback(async (symbol: CryptoSymbol, signal: AbortSignal) => {
+    try {
+      const response = await fetch(`/api/market/crypto?symbol=${symbol}`, {
+        signal,
+      });
+
+      if (!response.ok) {
+        throw new Error(`Crypto quote request failed for ${symbol}.`);
+      }
+
+      const quote = (await response.json()) as CryptoMarketQuote;
+
+      if (signal.aborted) {
+        return;
+      }
+
+      setCryptoQuotes((current) => ({
+        ...current,
+        [symbol]: quote,
+      }));
+      setCryptoStatuses((current) => ({
+        ...current,
+        [symbol]: "ready",
+      }));
+    } catch {
+      if (signal.aborted) {
+        return;
+      }
+
+      setCryptoStatuses((current) => ({
+        ...current,
+        [symbol]: "error",
+      }));
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadLiveQuotes() {
+      const results = await Promise.allSettled(
+        liveSymbols.map(async (symbol) => {
+          const response = await fetch(`/api/market/quote?symbol=${symbol}`, {
+            signal: controller.signal,
+          });
+
+          if (!response.ok) {
+            throw new Error(`Quote request failed for ${symbol}.`);
+          }
+
+          return (await response.json()) as MarketQuote;
+        }),
+      );
+
+      if (controller.signal.aborted) {
+        return;
+      }
+
+      const quotes: Partial<Record<MarketQuote["symbol"], MarketQuote>> = {};
+
+      for (const result of results) {
+        if (result.status === "fulfilled") {
+          quotes[result.value.symbol] = result.value;
+        }
+      }
+
+      setLiveQuotes(quotes);
+    }
+
+    void loadLiveQuotes();
+
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadInitialCryptoQuotes() {
+      await Promise.all(
+        cryptoSymbols.map((symbol) => loadCryptoQuote(symbol, controller.signal)),
+      );
+    }
+
+    void loadInitialCryptoQuotes();
+
+    return () => controller.abort();
+  }, [loadCryptoQuote]);
+
+  useEffect(() => {
+    if (!isCryptoSymbol(activeSymbol)) {
+      return;
+    }
+
+    const selectedCryptoSymbol = activeSymbol;
+    const controller = new AbortController();
+    let requestInFlight = false;
+
+    async function refreshSelectedCrypto() {
+      if (document.visibilityState !== "visible" || requestInFlight) {
+        return;
+      }
+
+      requestInFlight = true;
+
+      try {
+        await loadCryptoQuote(selectedCryptoSymbol, controller.signal);
+      } finally {
+        requestInFlight = false;
+      }
+    }
+
+    const intervalId = window.setInterval(() => {
+      void refreshSelectedCrypto();
+    }, 30_000);
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        void refreshSelectedCrypto();
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      controller.abort();
+    };
+  }, [activeSymbol, loadCryptoQuote]);
+
+  const resolvedMarkets = useMemo(
+    () =>
+      markets.map((market) => {
+        if (isCryptoSymbol(market.symbol)) {
+          const cryptoQuote = cryptoQuotes[market.symbol];
+          const dataStatus = cryptoStatuses[market.symbol];
+
+          if (!cryptoQuote) {
+            return {
+              ...market,
+              dataStatus,
+            };
+          }
+
+          return {
+            ...market,
+            price: priceFormatter.format(cryptoQuote.price),
+            change: cryptoQuote.percentChange24h,
+            dailyChange: cryptoQuote.change24h,
+            open: compactCurrencyFormatter.format(cryptoQuote.marketCap),
+            high: priceFormatter.format(cryptoQuote.high24h),
+            low: priceFormatter.format(cryptoQuote.low24h),
+            volume: compactCurrencyFormatter.format(cryptoQuote.volume24h),
+            isLive: true,
+            dataStatus,
+          };
+        }
+
+        const quote = liveQuotes[market.symbol as MarketQuote["symbol"]];
+
+        if (!quote) {
+          return market;
+        }
+
+        return {
+          ...market,
+          price: priceFormatter.format(quote.price),
+          change: quote.percentChange,
+          dailyChange: quote.change,
+          open: priceFormatter.format(quote.open),
+          high: priceFormatter.format(quote.high),
+          low: priceFormatter.format(quote.low),
+          isLive: true,
+        };
+      }),
+    [cryptoQuotes, cryptoStatuses, liveQuotes],
+  );
+
+  const active = resolvedMarkets.find((market) => market.symbol === activeSymbol) ?? resolvedMarkets[0];
+  const activeCryptoStatus = isCryptoSymbol(active.symbol)
+    ? cryptoStatuses[active.symbol]
+    : undefined;
+  const profileDecision = getProfileDecision(active, testProfile);
+  const tradingViewSymbol = tradingViewSymbols[active.symbol] ?? "AMEX:SPY";
+  const badgeLabel = activeCryptoStatus === "error" && active.isLive
+    ? "Son fiyat · TradingView"
+    : active.isLive
+      ? "Canlı fiyat · TradingView"
+      : "TradingView grafik";
+  const visibleMarkets = resolvedMarkets.filter((market) => {
     const categoryMatches = category === "Tümü" || market.category === category;
     const queryMatches = `${market.symbol} ${market.name}`
       .toLocaleLowerCase("tr")
       .includes(query.toLocaleLowerCase("tr"));
     return categoryMatches && queryMatches;
   });
-
-  const candles = useMemo(
-    () =>
-      active.seed.map((value, index) => {
-        const previous = active.seed[Math.max(0, index - 1)];
-        const positive = value >= previous;
-        const body = Math.max(7, Math.abs(value - previous) * 2.1);
-        return {
-          value,
-          positive,
-          body,
-          wick: body + 13 + ((index * 7) % 10),
-          volume: 18 + ((index * 19) % 48),
-        };
-      }),
-    [active],
-  );
 
   return (
     <main className="markets-page">
@@ -176,11 +505,13 @@ export default function MarketsPage() {
           <span>EkoRota</span>
         </Link>
         <nav aria-label="Piyasalar menüsü">
-          <Link className="active" href="/piyasalar">Piyasalar</Link>
-          <Link href="/#yatirimci-testi">Yatırımcı Testi</Link>
-          <Link href="/#sanctu">Sanctu</Link>
+          <Link className="active" href="/piyasalar" aria-current="page">Piyasalar</Link>
+          <Link href="/yatirimci-testi">Yatırımcı Testi</Link>
         </nav>
-        <div className="demo-badge"><i /> Demo görünüm</div>
+        <div className="market-header-actions">
+          <ThemeToggle className="market-theme-toggle" />
+          <div className="demo-badge"><i /> {badgeLabel}</div>
+        </div>
       </header>
 
       <div className="market-workspace">
@@ -237,10 +568,16 @@ export default function MarketsPage() {
                 </span>
                 <span className="market-quote">
                   <strong>{market.price}</strong>
-                  <small className={market.change >= 0 ? "positive" : "negative"}>
-                    {market.change >= 0 ? "+" : ""}
-                    {market.change.toFixed(2)}%
-                  </small>
+                  {market.dataStatus && !market.isLive ? (
+                    <small className={market.dataStatus === "error" ? "quote-error" : "quote-loading"}>
+                      {market.dataStatus === "error" ? "Alınamıyor" : "Yükleniyor"}
+                    </small>
+                  ) : (
+                    <small className={market.change >= 0 ? "positive" : "negative"}>
+                      {market.change >= 0 ? "+" : ""}
+                      {market.change.toFixed(2)}%
+                    </small>
+                  )}
                 </span>
               </button>
             ))}
@@ -257,90 +594,107 @@ export default function MarketsPage() {
                   {active.price} <small>{active.currency}</small>
                 </strong>
               </div>
-              <span className={active.change >= 0 ? "change-pill positive" : "change-pill negative"}>
-                {active.change >= 0 ? "+" : ""}
-                {active.change.toFixed(2)}%
-              </span>
+              {activeCryptoStatus && !active.isLive ? (
+                <span className="change-pill neutral">
+                  {activeCryptoStatus === "error" ? "Veri alınamadı" : "Yükleniyor"}
+                </span>
+              ) : (
+                <span className={active.change >= 0 ? "change-pill positive" : "change-pill negative"}>
+                  {active.dailyChange !== undefined && (
+                    <>{active.dailyChange >= 0 ? "+" : ""}{active.dailyChange.toFixed(2)} · </>
+                  )}
+                  {active.change >= 0 ? "+" : ""}{active.change.toFixed(2)}%
+                </span>
+              )}
             </div>
             <dl className="market-stats">
-              <div><dt>Açılış</dt><dd>{active.open}</dd></div>
-              <div><dt>Yüksek</dt><dd>{active.high}</dd></div>
-              <div><dt>Düşük</dt><dd>{active.low}</dd></div>
-              <div><dt>Hacim</dt><dd>{active.volume}</dd></div>
+              <div><dt>{active.primaryStatLabel ?? "Açılış"}</dt><dd>{active.open}</dd></div>
+              <div><dt>{isCryptoSymbol(active.symbol) ? "24s Yüksek" : "Yüksek"}</dt><dd>{active.high}</dd></div>
+              <div><dt>{isCryptoSymbol(active.symbol) ? "24s Düşük" : "Düşük"}</dt><dd>{active.low}</dd></div>
+              <div><dt>{isCryptoSymbol(active.symbol) ? "24s Hacim" : "Hacim"}</dt><dd>{active.volume}</dd></div>
             </dl>
           </div>
 
-          <div className="chart-tools">
-            <div className="timeframes" aria-label="Grafik zaman aralığı">
-              {timeframes.map((item) => (
-                <button
-                  className={timeframe === item ? "active" : ""}
-                  key={item}
-                  onClick={() => setTimeframe(item)}
-                  type="button"
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
-            <span>Temsili mum grafiği</span>
-          </div>
+          {activeCryptoStatus === "loading" && !active.isLive && (
+            <p className="crypto-data-status loading">Kripto verisi yükleniyor.</p>
+          )}
+          {activeCryptoStatus === "error" && (
+            <p className="crypto-data-status error">
+              Kripto verisi şu anda alınamıyor.
+              {active.isLive && <span> Son başarılı veriler gösteriliyor.</span>}
+            </p>
+          )}
 
-          <div className="demo-chart" aria-label={`${active.name} demo fiyat grafiği`}>
-            <div className="chart-watermark">{active.symbol}</div>
-            <div className="price-axis" aria-hidden="true">
-              <span>{active.high}</span>
-              <span>{active.price}</span>
-              <span>{active.low}</span>
-            </div>
-            <div className="candles" aria-hidden="true">
-              {candles.map((candle, index) => (
-                <div className="candle-slot" key={`${active.symbol}-${index}`}>
-                  <span
-                    className={candle.positive ? "candle positive" : "candle negative"}
-                    style={{
-                      height: `${candle.body}px`,
-                      bottom: `${Math.max(18, candle.value * 2.8)}px`,
-                      ["--wick-height" as string]: `${candle.wick}px`,
-                    }}
-                  />
-                  <span
-                    className={candle.positive ? "volume positive" : "volume negative"}
-                    style={{ height: `${candle.volume}px` }}
-                  />
-                </div>
-              ))}
-            </div>
-            <div className="chart-footer">
-              <span>09:00</span><span>12:00</span><span>15:00</span><span>18:00</span>
-            </div>
+          <div className="tradingview-chart-shell">
+            <TradingViewChart
+              key={tradingViewSymbol}
+              label={active.name}
+              symbol={tradingViewSymbol}
+              theme={appTheme}
+            />
           </div>
+          <p className={isCryptoSymbol(active.symbol) ? "tradingview-data-note with-provider-note" : "tradingview-data-note"}>
+            <span>Grafik verisi sembol ve borsaya göre gerçek zamanlı, gecikmeli veya gün sonu olabilir.</span>
+            {isCryptoSymbol(active.symbol) && (
+              <span>Grafik ve fiyat özeti farklı veri sağlayıcılarından geldiği için küçük fiyat farkları oluşabilir.</span>
+            )}
+          </p>
         </section>
 
         <aside className="market-insights">
           <div className="insights-heading">
-            <span>EkoRota özeti</span>
-            <i />
+            <span>Karar desteği</span>
+            <small>Demo profil</small>
           </div>
-          <article className="market-insight-card">
-            <small>Demo değerlendirme</small>
-            <h2>{active.name} görünümü</h2>
-            <p>
-              Bu panel, fiyat verisi bağlandığında hareketin bağlamını ve önemli
-              değişimleri tarafsız bir dille özetleyecek.
-            </p>
+
+          <div className="profile-selector">
+            <span>Test Profili</span>
+            <div role="group" aria-label="Demo yatırımcı profili">
+              {testProfiles.map((profile) => (
+                <button
+                  className={testProfile === profile ? "active" : ""}
+                  key={profile}
+                  onClick={() => setTestProfile(profile)}
+                  type="button"
+                >
+                  {profile}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <article className="profile-decision-card">
+            <header>
+              <div><small>Seçili varlık</small><strong>{active.symbol} · {active.name}</strong></div>
+              <span>{testProfile}</span>
+            </header>
+
+            <div className="profile-alignment">
+              <div><small>Profil uyumu</small><strong>%{profileDecision.alignment}</strong></div>
+              <div><small>Risk seviyesi</small><strong>{profileDecision.riskLevel}</strong></div>
+            </div>
+            <div className="profile-alignment-meter" aria-label={`Profil uyumu yüzde ${profileDecision.alignment}`}>
+              <span style={{ width: `${profileDecision.alignment}%` }} />
+            </div>
+
+            <section>
+              <small>Neden</small>
+              <p>{profileDecision.reason}</p>
+            </section>
+            <section>
+              <small>Dikkat</small>
+              <p>{profileDecision.attention}</p>
+            </section>
           </article>
-          <div className="market-signals">
-            <div><span>Fiyat hareketi</span><strong>{active.change >= 0 ? "Pozitif" : "Negatif"}</strong></div>
-            <div><span>Gün içi oynaklık</span><strong>Orta</strong></div>
-            <div><span>Veri durumu</span><strong className="demo-text">Demo</strong></div>
+
+          <div className="profile-product-message">
+            <strong>Piyasa herkese aynı.</strong>
+            <span>Karar herkes için farklı.</span>
           </div>
-          <div className="legal-note">
-            <strong>Bilgilendirme</strong>
-            <p>
-              Bu ekrandaki değerler temsili demo verileridir; gerçek zamanlı
-              piyasa verisi veya yatırım tavsiyesi değildir.
-            </p>
+
+          <div className="profile-legal-note">
+            <strong>Demo değerlendirme</strong>
+            <p>Bu içerik yatırım tavsiyesi değildir. Gerçek kullanıcı profili veya kişiselleştirilmiş öneri içermez.</p>
           </div>
         </aside>
       </div>

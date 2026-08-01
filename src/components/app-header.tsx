@@ -17,9 +17,8 @@ type AppHeaderProps = {
 const navigation = [
   { href: "/", label: "Ana Sayfa", exact: true },
   { href: "/piyasalar", label: "Piyasalar", exact: true },
-  { href: "/#nasil-calisir", label: "Nasıl çalışır" },
-  { href: "/#yatirimci-testi", label: "Yatırımcı Testi" },
-  { href: "/#sanctu", label: "Sanctu" },
+  { href: "/yatirimci-testi", label: "Yatırımcı Testi", exact: true },
+  { href: "/#yaklasim", label: "Nasıl çalışır" },
 ];
 
 export function AppHeader({
@@ -29,17 +28,14 @@ export function AppHeader({
   showDemo = false,
 }: AppHeaderProps) {
   const pathname = usePathname();
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  useEffect(() => {
-    setMenuOpen(false);
-  }, [pathname]);
+  const [openPathname, setOpenPathname] = useState<string | null>(null);
+  const menuOpen = openPathname !== null && openPathname === pathname;
 
   useEffect(() => {
     if (!menuOpen) return;
 
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
+      if (event.key === "Escape") setOpenPathname(null);
     };
 
     document.addEventListener("keydown", closeOnEscape);
@@ -61,7 +57,7 @@ export function AppHeader({
               type="button"
               aria-label="Menüyü aç"
               aria-expanded={menuOpen}
-              onClick={() => setMenuOpen(true)}
+              onClick={() => setOpenPathname(pathname)}
             >
               <span />
               <span />
@@ -101,7 +97,7 @@ export function AppHeader({
           className="nav-backdrop"
           type="button"
           aria-label="Menüyü kapat"
-          onClick={() => setMenuOpen(false)}
+          onClick={() => setOpenPathname(null)}
         />
         <aside className="nav-panel" aria-label="Ana menü">
           <div className="nav-panel-head">
@@ -113,7 +109,7 @@ export function AppHeader({
               className="nav-close"
               type="button"
               aria-label="Menüyü kapat"
-              onClick={() => setMenuOpen(false)}
+              onClick={() => setOpenPathname(null)}
             >
               ×
             </button>
@@ -123,11 +119,12 @@ export function AppHeader({
             {navigation.map((item, index) => {
               const active = item.exact && pathname === item.href;
               return (
-                <Link
-                  className={active ? "is-active" : ""}
-                  href={item.href}
-                  key={item.href}
-                >
+                  <Link
+                    className={active ? "is-active" : ""}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    key={item.href}
+                  >
                   <span>{String(index + 1).padStart(2, "0")}</span>
                   {item.label}
                   <i aria-hidden="true">↗</i>
